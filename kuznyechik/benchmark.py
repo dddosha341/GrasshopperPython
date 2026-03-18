@@ -31,84 +31,51 @@ KEY = os.urandom(32)
 IV = os.urandom(16)
 
 
-def run_benchmark(data: bytes, cipher_ref: Kuznyechik, cipher_mat: Kuznyechik):
-    """Замер encrypt/decrypt для эталонной и матричной реализации."""
+def _bench_mode(cipher, data, mode, label, iv, results):
+    """Замер encrypt/decrypt для одного режима и одной реализации."""
+    if mode == "ECB":
+        t0 = time.perf_counter()
+        ct = ecb_encrypt(cipher, data, pad=True)
+        t1 = time.perf_counter()
+        ecb_decrypt(cipher, ct, unpad=True)
+        t2 = time.perf_counter()
+    elif mode == "CBC":
+        t0 = time.perf_counter()
+        ct = cbc_encrypt(cipher, data, iv, pad=True)
+        t1 = time.perf_counter()
+        cbc_decrypt(cipher, ct, iv, unpad=True)
+        t2 = time.perf_counter()
+    elif mode == "OFB":
+        t0 = time.perf_counter()
+        ct = ofb_encrypt(cipher, data, iv, pad=True)
+        t1 = time.perf_counter()
+        ofb_decrypt(cipher, ct, iv, unpad=True)
+        t2 = time.perf_counter()
+    elif mode == "CFB":
+        t0 = time.perf_counter()
+        ct = cfb_encrypt(cipher, data, iv, pad=True)
+        t1 = time.perf_counter()
+        cfb_decrypt(cipher, ct, iv, unpad=True)
+        t2 = time.perf_counter()
+    elif mode == "CTR":
+        t0 = time.perf_counter()
+        ct, _ = ctr_encrypt(cipher, data, iv, pad=False)
+        t1 = time.perf_counter()
+        ctr_decrypt(cipher, ct, iv, unpad=False)
+        t2 = time.perf_counter()
+    results[f"{mode}_{label}_enc"] = t1 - t0
+    results[f"{mode}_{label}_dec"] = t2 - t1
+
+
+def run_benchmark(data: bytes, cipher_ref: Kuznyechik, cipher_mat: Kuznyechik, cipher_mi: Kuznyechik, cipher_fast: Kuznyechik):
+    """Замер encrypt/decrypt для эталонной, матричной, mi_tables и fast реализаций."""
     results = {}
-    # ECB
-    t0 = time.perf_counter()
-    ct = ecb_encrypt(cipher_ref, data, pad=True)
-    t1 = time.perf_counter()
-    ecb_decrypt(cipher_ref, ct, unpad=True)
-    t2 = time.perf_counter()
-    results["ECB_ref_enc"] = t1 - t0
-    results["ECB_ref_dec"] = t2 - t1
-    t0 = time.perf_counter()
-    ct = ecb_encrypt(cipher_mat, data, pad=True)
-    t1 = time.perf_counter()
-    ecb_decrypt(cipher_mat, ct, unpad=True)
-    t2 = time.perf_counter()
-    results["ECB_mat_enc"] = t1 - t0
-    results["ECB_mat_dec"] = t2 - t1
-    # CBC
-    t0 = time.perf_counter()
-    ct = cbc_encrypt(cipher_ref, data, IV, pad=True)
-    t1 = time.perf_counter()
-    cbc_decrypt(cipher_ref, ct, IV, unpad=True)
-    t2 = time.perf_counter()
-    results["CBC_ref_enc"] = t1 - t0
-    results["CBC_ref_dec"] = t2 - t1
-    t0 = time.perf_counter()
-    ct = cbc_encrypt(cipher_mat, data, IV, pad=True)
-    t1 = time.perf_counter()
-    cbc_decrypt(cipher_mat, ct, IV, unpad=True)
-    t2 = time.perf_counter()
-    results["CBC_mat_enc"] = t1 - t0
-    results["CBC_mat_dec"] = t2 - t1
-    # OFB
-    t0 = time.perf_counter()
-    ct = ofb_encrypt(cipher_ref, data, IV, pad=True)
-    t1 = time.perf_counter()
-    ofb_decrypt(cipher_ref, ct, IV, unpad=True)
-    t2 = time.perf_counter()
-    results["OFB_ref_enc"] = t1 - t0
-    results["OFB_ref_dec"] = t2 - t1
-    t0 = time.perf_counter()
-    ct = ofb_encrypt(cipher_mat, data, IV, pad=True)
-    t1 = time.perf_counter()
-    ofb_decrypt(cipher_mat, ct, IV, unpad=True)
-    t2 = time.perf_counter()
-    results["OFB_mat_enc"] = t1 - t0
-    results["OFB_mat_dec"] = t2 - t1
-    # CFB
-    t0 = time.perf_counter()
-    ct = cfb_encrypt(cipher_ref, data, IV, pad=True)
-    t1 = time.perf_counter()
-    cfb_decrypt(cipher_ref, ct, IV, unpad=True)
-    t2 = time.perf_counter()
-    results["CFB_ref_enc"] = t1 - t0
-    results["CFB_ref_dec"] = t2 - t1
-    t0 = time.perf_counter()
-    ct = cfb_encrypt(cipher_mat, data, IV, pad=True)
-    t1 = time.perf_counter()
-    cfb_decrypt(cipher_mat, ct, IV, unpad=True)
-    t2 = time.perf_counter()
-    results["CFB_mat_enc"] = t1 - t0
-    results["CFB_mat_dec"] = t2 - t1
-    # CTR
-    t0 = time.perf_counter()
-    ct, _ = ctr_encrypt(cipher_ref, data, IV, pad=False)
-    t1 = time.perf_counter()
-    ctr_decrypt(cipher_ref, ct, IV, unpad=False)
-    t2 = time.perf_counter()
-    results["CTR_ref_enc"] = t1 - t0
-    results["CTR_ref_dec"] = t2 - t1
-    t0 = time.perf_counter()
-    ct, _ = ctr_encrypt(cipher_mat, data, IV, pad=False)
-    t1 = time.perf_counter()
-    ctr_decrypt(cipher_mat, ct, IV, unpad=False)
-    t2 = time.perf_counter()
-    results["CTR_mat_enc"] = t1 - t0
-    results["CTR_mat_dec"] = t2 - t1
+    modes = ["ECB", "CBC", "OFB", "CFB", "CTR"]
+    for mode in modes:
+        _bench_mode(cipher_ref, data, mode, "ref", IV, results)
+        _bench_mode(cipher_mat, data, mode, "mat", IV, results)
+        _bench_mode(cipher_mi, data, mode, "mi", IV, results)
+        _bench_mode(cipher_fast, data, mode, "fast", IV, results)
     return results
 
 
@@ -119,23 +86,31 @@ def main():
     data = os.urandom(size_bytes)
     cipher_ref = Kuznyechik(KEY, use_matrix_l=False)
     cipher_mat = Kuznyechik(KEY, use_matrix_l=True)
+    cipher_mi = Kuznyechik(KEY, use_mi_tables=True)
+    cipher_fast = Kuznyechik(KEY, use_fast=True)
     print(f"Benchmark: {size_bytes / (1024*1024):.2f} MB data, block 16 bytes")
-    print("-" * 70)
-    results = run_benchmark(data, cipher_ref, cipher_mat)
+    print("-" * 120)
+    results = run_benchmark(data, cipher_ref, cipher_mat, cipher_mi, cipher_fast)
     modes = ["ECB", "CBC", "OFB", "CFB", "CTR"]
-    print(f"{'Mode':<6} {'Ref Enc (s)':<14} {'Ref Dec (s)':<14} {'Mat Enc (s)':<14} {'Mat Dec (s)':<14}")
-    print("-" * 70)
+    print(f"{'Mode':<6} {'Ref Enc':<12} {'Ref Dec':<12} {'Mat Enc':<12} {'Mat Dec':<12} {'Mi Enc':<12} {'Mi Dec':<12} {'Fast Enc':<12} {'Fast Dec':<12}")
+    print("-" * 120)
     for mode in modes:
-        ref_enc = results[f"{mode}_ref_enc"]
-        ref_dec = results[f"{mode}_ref_dec"]
-        mat_enc = results[f"{mode}_mat_enc"]
-        mat_dec = results[f"{mode}_mat_dec"]
-        print(f"{mode:<6} {ref_enc:<14.3f} {ref_dec:<14.3f} {mat_enc:<14.3f} {mat_dec:<14.3f}")
-    print("-" * 70)
+        vals = []
+        for label in ["ref", "mat", "mi", "fast"]:
+            vals.append(results[f"{mode}_{label}_enc"])
+            vals.append(results[f"{mode}_{label}_dec"])
+        print(f"{mode:<6} " + " ".join(f"{v:<12.3f}" for v in vals))
+    print("-" * 120)
     total_ref = sum(results[f"{m}_ref_enc"] + results[f"{m}_ref_dec"] for m in modes)
     total_mat = sum(results[f"{m}_mat_enc"] + results[f"{m}_mat_dec"] for m in modes)
-    print(f"Total reference: {total_ref:.3f} s, matrix: {total_mat:.3f} s")
-    print(f"Speedup (matrix vs reference): {total_ref / total_mat:.2f}x")
+    total_mi = sum(results[f"{m}_mi_enc"] + results[f"{m}_mi_dec"] for m in modes)
+    total_fast = sum(results[f"{m}_fast_enc"] + results[f"{m}_fast_dec"] for m in modes)
+    print(f"Total: ref={total_ref:.3f}s, matrix={total_mat:.3f}s, mi={total_mi:.3f}s, fast={total_fast:.3f}s")
+    print(f"Speedup vs reference: matrix={total_ref / total_mat:.2f}x, mi={total_ref / total_mi:.2f}x, fast={total_ref / total_fast:.2f}x")
+    size_mb = size_bytes / (1024 * 1024)
+    fast_enc_total = sum(results[f"{m}_fast_enc"] for m in modes)
+    fast_dec_total = sum(results[f"{m}_fast_dec"] for m in modes)
+    print(f"Fast avg speed: enc={size_mb * 5 / fast_enc_total:.2f} MB/s, dec={size_mb * 5 / fast_dec_total:.2f} MB/s")
 
 
 if __name__ == "__main__":

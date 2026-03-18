@@ -15,9 +15,6 @@ import time
 # Добавляем родительский каталог для импорта
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from fpdf import FPDF
-from fpdf.enums import XPos, YPos
-
 from kuznyechik.kuznyechik import Kuznyechik
 from kuznyechik.modes import (
     ecb_decrypt,
@@ -39,7 +36,7 @@ def run_encrypt(path_in: str) -> None:
     if len(plaintext) >= PARALLEL_THRESHOLD:
         ciphertext = ecb_encrypt_parallel(key, plaintext, pad=True)
     else:
-        cipher = Kuznyechik(key, use_mi_tables=True)
+        cipher = Kuznyechik(key, use_fast=True)
         ciphertext = ecb_encrypt(cipher, plaintext, pad=True)
     path_out = path_in + ".kuznyechik"
     with open(path_out, "w", encoding="utf-8") as f:
@@ -76,6 +73,9 @@ def write_report_pdf(
     speed_mb_s: float,
 ) -> bytes:
     """Формирует PDF с отчётом и вложенным результатом дешифровки. Возвращает байты PDF."""
+    from fpdf import FPDF
+    from fpdf.enums import XPos, YPos
+
     pdf = FPDF()
     pdf.add_page()
     pdf.set_font("Helvetica", size=14)
@@ -146,7 +146,7 @@ def main() -> None:
     if len(ciphertext) >= PARALLEL_THRESHOLD:
         plaintext = ecb_decrypt_parallel(key, ciphertext, unpad=True)
     else:
-        cipher = Kuznyechik(key, use_mi_tables=True)
+        cipher = Kuznyechik(key, use_fast=True)
         plaintext = ecb_decrypt(cipher, ciphertext, unpad=True)
     t_end = time.perf_counter()
     size_bytes = len(plaintext)
@@ -161,7 +161,7 @@ def main() -> None:
     print(f"Скорость: {speed_mb_s:.2f} МБ/с", file=sys.stderr)
     pdf_bytes = write_report_pdf(path, plaintext, size_bytes, time_sec, speed_mb_s)
     with open("output.pdf", "wb") as f:
-        f.write(plaintext)
+        f.write(pdf_bytes)
 
 if __name__ == "__main__":
     main()

@@ -39,6 +39,40 @@ def test_matrix_encrypt():
     print("GOST test vector (matrix): OK")
 
 
+def test_mi_tables_encrypt():
+    key_hex = "8899aabbccddeeff0011223344556677fedcba98765432100123456789abcdef"
+    key = bytes.fromhex(key_hex)
+    plain_hex = "1122334455667700ffeeddccbbaa9988"
+    expected_cipher_hex = "7f679d90bebc24305a468d42b9d4edcd"
+    plain = bytearray.fromhex(plain_hex)
+    expected = bytearray.fromhex(expected_cipher_hex)
+    cipher = Kuznyechik(key, use_mi_tables=True)
+    block = bytearray(plain)
+    cipher.encrypt_block(block)
+    assert block == expected, f"Mi-tables encrypt: got {block.hex()}"
+    cipher.decrypt_block(block)
+    assert block == plain
+    print("GOST test vector (mi_tables): OK")
+
+
+def test_fast_encrypt():
+    key_hex = "8899aabbccddeeff0011223344556677fedcba98765432100123456789abcdef"
+    key = bytes.fromhex(key_hex)
+    plain_hex = "1122334455667700ffeeddccbbaa9988"
+    expected_cipher_hex = "7f679d90bebc24305a468d42b9d4edcd"
+    plain = bytearray.fromhex(plain_hex)
+    expected = bytearray.fromhex(expected_cipher_hex)
+    cipher = Kuznyechik(key, use_fast=True)
+    block = bytearray(plain)
+    cipher.encrypt_block(block)
+    assert block == expected, f"Fast encrypt: got {block.hex()}"
+    cipher.decrypt_block(block)
+    assert block == plain, f"Fast decrypt: got {block.hex()}"
+    print("GOST test vector (fast): OK")
+
+
 if __name__ == "__main__":
     test_encrypt_decrypt()
     test_matrix_encrypt()
+    test_mi_tables_encrypt()
+    test_fast_encrypt()
