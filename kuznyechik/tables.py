@@ -84,6 +84,11 @@ def c_vector() -> Tuple[int, ...]:
     return C_VECTOR
 
 
+# bytes-таблицы для быстрой подстановки через bytes.translate()
+S_TRANSLATE: bytes = bytes(SBOX)
+S_INV_TRANSLATE: bytes = bytes(SBOX_INV)
+
+
 def gf_mul_table(i: int, j: int) -> int:
     """Умножение в GF(2^8) по таблице (для L и матрицы)."""
     return gf28.gf_mul_table(i, j)
