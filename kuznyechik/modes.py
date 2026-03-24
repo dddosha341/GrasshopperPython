@@ -82,7 +82,7 @@ def _ecb_chunk_worker(args: tuple) -> bytes:
     Верхнеуровневая функция для pickle при multiprocessing.
     """
     key, chunk, encrypt = args
-    cipher = Kuznyechik(key, use_mi_tables=True)
+    cipher = Kuznyechik(key, use_fast=True)
     result = bytearray(chunk)
     for i in range(0, len(result), BLOCK_SIZE):
         block = result[i : i + BLOCK_SIZE]

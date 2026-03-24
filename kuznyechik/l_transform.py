@@ -220,3 +220,55 @@ def l_inverse_transform_mi_tables(block: bytearray) -> None:
         for j in range(16):
             out[j] ^= _L_INV_MI_TABLES[i][b * 16 + j]
     block[:] = out
+
+
+# --- SL int-таблицы: S-box + L объединены, значения как 128-бит int ---
+
+def _build_sl_int_tables() -> List[List[int]]:
+    """
+    SL_INT[pos][b] = int(L(e_pos * S[b])).
+    Объединяет S-box и L-transform в один lookup.
+    """
+    from . import tables as _tbl
+    sl: List[List[int]] = []
+    for pos in range(16):
+        table: List[int] = [0] * 256
+        for b in range(256):
+            s_b = _tbl.SBOX[b]
+            offset = s_b * 16
+            table[b] = int.from_bytes(
+                _L_MI_TABLES[pos][offset : offset + 16], "big"
+            )
+        sl.append(table)
+    return sl
+
+
+def _build_l_inv_int_tables() -> List[List[int]]:
+    """
+    L_INV_INT[pos][b] = int(L^(-1)(e_pos * b)).
+    Значения L^(-1) как 128-бит int для быстрого XOR.
+    """
+    li: List[List[int]] = []
+    for pos in range(16):
+        table: List[int] = [0] * 256
+        for b in range(256):
+            offset = b * 16
+            table[b] = int.from_bytes(
+                _L_INV_MI_TABLES[pos][offset : offset + 16], "big"
+            )
+        li.append(table)
+    return li
+
+
+_SL_INT_TABLES: List[List[int]] = _build_sl_int_tables()
+_L_INV_INT_TABLES: List[List[int]] = _build_l_inv_int_tables()
+
+
+def get_sl_int_tables() -> List[List[int]]:
+    """Возвращает SL int-таблицы (S-box + L, значения как int)."""
+    return _SL_INT_TABLES
+
+
+def get_l_inv_int_tables() -> List[List[int]]:
+    """Возвращает L^(-1) int-таблицы."""
+    return _L_INV_INT_TABLES
